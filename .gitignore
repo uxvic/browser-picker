@@ -1,0 +1,9 @@
+# iteration-snapshots: code backups live here, keep them out of git history
+journal/
+
+# macOS
+.DS_Store
+
+# Build output (the app is built to ~/Applications by build.sh)
+build/
+*.xcuserstate
