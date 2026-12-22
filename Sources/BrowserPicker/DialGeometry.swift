@@ -177,66 +177,6 @@ enum DialType {
         while size > 11, width(text, size) > slot { size -= 0.25 }
         return (middle(text, to: slot, size), size)
     }
-
-    /// A browser name set inside its own segment, under the icon.
-    struct WedgeLabel {
-        var lines: [String]
-        var size: CGFloat
-        var x: CGFloat
-        /// How far the icon and text move up to make room for a second line.
-        var lift: CGFloat
-        func y(_ line: Int) -> CGFloat { 18.5 + lift + CGFloat(line) * 12.5 }
-    }
-
-    static func wedgeLabel(_ name: String, index: Int, of count: Int) -> WedgeLabel {
-        let centre = DialGeometry.iconCentre(index: index, of: count)
-        let path = DialGeometry.wedge(index: index, of: count)
-        let words = name.split(separator: " ").map(String.init)
-        var splits = [[name]]
-        for cut in words.indices.dropFirst() {
-            splits.append([words[..<cut].joined(separator: " "), words[cut...].joined(separator: " ")])
-        }
-        for size in stride(from: CGFloat(10.5), through: 9, by: -0.5) {
-            var best: (label: WedgeLabel, width: CGFloat)?
-            for lines in splits {
-                var label = WedgeLabel(lines: lines, size: size, x: centre.x, lift: lines.count > 1 ? -6 : 0)
-                var low = -CGFloat.infinity, high = CGFloat.infinity
-                for (i, line) in lines.enumerated() {
-                    let room = freeWidth(in: path, count, centre, label.y(i) - 4, label.y(i) + 4)
-                    low = max(low, room.lowerBound + width(line, size) / 2)
-                    high = min(high, room.upperBound - width(line, size) / 2)
-                }
-                guard low <= high else { continue }
-                // Even space either side of the text, without pulling the icon far from the segment's middle.
-                label.x = min(max((low + high) / 2, centre.x - 4), centre.x + 4)
-                label.x = min(max(label.x, low), high)
-                if lines.count == 1 { return label }
-                let widest = lines.map { width($0, size) }.max() ?? 0
-                if best == nil || widest < best!.width { best = (label, widest) }
-            }
-            if let best { return best.label }
-        }
-        let room = freeWidth(in: path, count, centre, 14.5, 22.5)
-        let text = middle(name, to: room.upperBound - room.lowerBound, 10.5)
-        let half = width(text, 10.5) / 2
-        let x = min(max(centre.x, room.lowerBound + half), max(room.lowerBound + half, room.upperBound - half))
-        return WedgeLabel(lines: [text], size: 10.5, x: x, lift: 0)
-    }
-
-    /// The free width of a segment between two heights.
-    private static func freeWidth(in path: Path, _ count: Int, _ centre: CGPoint,
-                             _ top: CGFloat, _ bottom: CGFloat) -> ClosedRange<CGFloat> {
-        var left = -CGFloat.infinity, right = CGFloat.infinity
-        for y in [centre.y + top, centre.y + bottom] {
-            var l = centre.x, r = centre.x
-            while l > -DialMetrics.outer, path.contains(CGPoint(x: l - 1, y: y)) { l -= 1 }
-            while r < DialMetrics.outer, path.contains(CGPoint(x: r + 1, y: y)) { r += 1 }
-            left = max(left, l)
-            right = min(right, r)
-        }
-        let pad: CGFloat = count > 7 ? 2.5 : 5
-        return (left + pad)...max(left + pad, right - pad)
-    }
 }
 
 /// The "make this a rule?" prompt under the field: its words and where its two buttons are.

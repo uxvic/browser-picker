@@ -22,8 +22,6 @@ struct DialPalette {
         done: Color(dial: 0x7fe0ae), rim: rim(0.34, 0.08, 0.2),
         farShadow: Color(dial: 0x000000, 0.5), nearShadow: Color(dial: 0x000000, 0.4))
 
-    static let onLit = Color.white
-
     /// Light catching the edge of the glass: strongest at the top, weakest at the sides.
     private static func rim(_ top: Double, _ middle: Double, _ bottom: Double) -> Gradient {
         Gradient(colors: [.white.opacity(top), .white.opacity(middle), .white.opacity(bottom)])
@@ -157,19 +155,8 @@ struct DialArt {
         }
 
         let centre = DialGeometry.iconCentre(index: index, of: count)
-        let label = browser.hasTwin ? DialLabels.label(browser.name, index: index, of: count) : nil
-        let x = label?.x ?? centre.x, lift = label?.lift ?? 10
-        let size = iconSize(count, lit) * (label == nil ? 1.14 : (label!.lines.count > 1 ? 0.9 : 0.96))
-        c.draw(browser.icon, in: CGRect(x: x - size / 2, y: centre.y - 10 + lift - size / 2, width: size, height: size))
-
-        guard let label else { return }
-        for (color, amount) in [(palette.ink, 1 - lit), (DialPalette.onLit, lit)] where amount > 0.004 {
-            var text = c
-            text.opacity *= amount
-            for (i, line) in label.lines.enumerated() {
-                write(text, line, label.size, .semibold, color, at: CGPoint(x: x, y: centre.y + label.y(i)))
-            }
-        }
+        let size = iconSize(count, lit) * 1.14
+        c.draw(browser.icon, in: CGRect(x: centre.x - size / 2, y: centre.y - size / 2, width: size, height: size))
     }
 
     private func iconSize(_ count: Int, _ lit: Double) -> CGFloat {
@@ -348,17 +335,5 @@ struct DialArt {
     private func tick(_ c: GraphicsContext, at p: CGPoint) {
         let shape = Path { $0.addLines([CGPoint(x: p.x - 4.4, y: p.y + 0.3), CGPoint(x: p.x - 1.3, y: p.y + 3.4), CGPoint(x: p.x + 4.6, y: p.y - 3.4)]) }
         c.stroke(shape, with: .color(palette.done), style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
-    }
-}
-
-/// Fitting a name into a segment means probing its outline, so each answer is kept.
-private enum DialLabels {
-    static var known: [String: DialType.WedgeLabel] = [:]
-    static func label(_ name: String, index: Int, of count: Int) -> DialType.WedgeLabel {
-        let key = "\(index)/\(count)/\(name)"
-        if let hit = known[key] { return hit }
-        let label = DialType.wedgeLabel(name, index: index, of: count)
-        known[key] = label
-        return label
     }
 }

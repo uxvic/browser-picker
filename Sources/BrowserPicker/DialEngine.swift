@@ -6,8 +6,6 @@ import Combine
 struct DialBrowser {
     let name: String
     let icon: Image
-    /// Another browser in the dial has the very same icon, so this one shows its name.
-    let hasTwin: Bool
 }
 
 /// What the field under the dial is saying.
@@ -231,21 +229,10 @@ final class DialEngine: ObservableObject {
     }
 }
 
-/// Prepares browser icons once per picker: sized for the dial, and checked for look-alikes.
+/// Prepares browser icons once per picker, sized for the dial.
 enum DialIcons {
     static func prepare(_ browsers: [Browser]) -> [DialBrowser] {
-        let prints = browsers.map { pixels($0.icon, side: 24) }
-        return browsers.enumerated().map { index, browser in
-            let twin = prints.indices.contains { $0 != index && isSame(prints[$0], prints[index]) }
-            return DialBrowser(name: browser.name, icon: drawable(browser.icon), hasTwin: twin)
-        }
-    }
-
-    /// 1 on a 0 to 255 scale: a cloned app measures 0, Chrome against Chrome for Testing 3.
-    private static func isSame(_ a: [UInt8], _ b: [UInt8]) -> Bool {
-        guard !a.isEmpty, a.count == b.count else { return false }
-        let total = zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }
-        return Double(total) / Double(a.count) < 1
+        browsers.map { DialBrowser(name: $0.name, icon: drawable($0.icon)) }
     }
 
     private static func bitmap(_ icon: NSImage, side: Int) -> NSBitmapImageRep? {
@@ -258,11 +245,6 @@ enum DialIcons {
         NSGraphicsContext.current?.imageInterpolation = .high
         icon.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
         return rep
-    }
-
-    private static func pixels(_ icon: NSImage, side: Int) -> [UInt8] {
-        guard let rep = bitmap(icon, side: side), let data = rep.bitmapData else { return [] }
-        return Array(UnsafeBufferPointer(start: data, count: rep.bytesPerRow * side))
     }
 
     /// Drawn at up to 52 points, so 128 pixels stays sharp on a Retina screen.
