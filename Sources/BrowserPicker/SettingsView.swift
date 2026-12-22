@@ -107,11 +107,17 @@ struct SettingsContent: View {
             ForEach(Array(store.items.enumerated()), id: \.element.id) { index, item in
                 if index > 0 { Divider() }
                 BrowserRow(item: item,
+                           place: place(of: item),
                            isFirst: index == 0,
                            isLast: index == store.items.count - 1,
                            store: store)
             }
         }
+    }
+
+    /// Where a browser sits in the picker, which is also the number key that opens it.
+    private func place(of item: BrowserItem) -> Int? {
+        store.items.filter(\.isEnabled).firstIndex { $0.id == item.id }.map { $0 + 1 }
     }
 
     @ViewBuilder private var browsersList: some View {
@@ -127,7 +133,7 @@ struct SettingsContent: View {
     private var generalRows: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Picker layout").font(.system(size: 13))
+                Text("Picker layout").font(.system(size: 13)).fixedSize()
                 Spacer()
                 Picker("", selection: Binding(get: { prefs.pickerLayout },
                                               set: { prefs.pickerLayout = $0 })) {
@@ -135,7 +141,6 @@ struct SettingsContent: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .fixedSize()
             }
             .padding(.vertical, 8)
 
@@ -187,6 +192,8 @@ struct SettingsContent: View {
 /// One browser row: icon, name, drag-to-reorder, and an on/off switch.
 private struct BrowserRow: View {
     let item: BrowserItem
+    /// Nil while the browser is turned off.
+    let place: Int?
     let isFirst: Bool
     let isLast: Bool
     let store: BrowserStore
@@ -197,6 +204,11 @@ private struct BrowserRow: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.tertiary)
                 .help("Drag to reorder")
+            Text(place.map(String.init) ?? "")
+                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .frame(width: 16)
+                .help(place.map { $0 <= 9 ? "Press \($0) to open it from the picker" : "" } ?? "")
             Image(nsImage: item.browser.icon).resizable().frame(width: 22, height: 22)
             Text(item.browser.name)
                 .font(.system(size: 13))

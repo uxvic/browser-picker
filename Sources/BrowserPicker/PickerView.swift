@@ -46,6 +46,7 @@ struct PickerView: View {
         case .horizontal: horizontalGrid
         case .vertical: verticalList
         case .curved: curvedArc
+        case .dial: EmptyView() // drawn by DialView, which replaces this whole card
         }
     }
 

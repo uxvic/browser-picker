@@ -2,13 +2,14 @@ import SwiftUI
 
 /// How the browsers are arranged in the picker.
 enum PickerLayout: String, CaseIterable, Identifiable {
-    case horizontal, vertical, curved
+    case horizontal, vertical, curved, dial
     var id: String { rawValue }
     var label: String {
         switch self {
         case .horizontal: return "Horizontal"
         case .vertical: return "Vertical"
         case .curved: return "Curved"
+        case .dial: return "Dial"
         }
     }
 }

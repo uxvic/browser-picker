@@ -25,7 +25,7 @@ If you run more than one browser — say one for work, one for personal — macO
 - **Learns your habits** — it notices which browser you pick per site and suggests a rule after a few times, and pre‑highlights your most‑used browser so `↩` is a one‑key open.
 - **Jump to open tabs** — if the link is already open in that browser, it switches to the existing tab instead of duplicating it.
 - **Private mode** — hold `⇧` (or toggle) to open in an incognito/private window.
-- **Choose your layout** — Horizontal, Vertical, or a **Curved** arc.
+- **Choose your layout** — Horizontal, Vertical, a **Curved** arc, or a frosted **Dial**.
 - **Feels alive** — trackpad haptics, a spring entrance, drag the panel anywhere, and it stays put across Spaces until you choose.
 - **Private by design** — no telemetry, no network calls. Nothing about your links leaves your Mac.
 
@@ -53,7 +53,7 @@ open -a "Browser Picker"
 ## Roadmap
 
 - Sparkle auto‑updates + notarized DMG so it installs and updates for everyone
-- Command‑palette layout (type to filter) and a radial dial
+- Command‑palette layout (type to filter)
 - Pause/snooze, lost‑default warning, global hotkey
 - Rules: URL tester, drag‑reorder, per‑rule private mode
 - Full VoiceOver / Reduce‑Motion pass

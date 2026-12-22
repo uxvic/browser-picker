@@ -8,6 +8,7 @@ final class PickerController {
     private var panel: PickerPanel?
     private var model: PickerViewModel?
     private var keyMonitor: Any?
+    private var dial: DialEngine?
 
     /// Present the picker for `url`. If there are no other browsers, nothing useful can
     /// be done, so we bail quietly.
@@ -44,12 +45,17 @@ final class PickerController {
             onChoose: { [weak self] browser, isPrivate, remember in
                 self?.choose(url: url, browser: browser, isPrivate: isPrivate, remember: remember)
             },
-            onCancel: { [weak self] in self?.close() },
+            onCancel: { [weak self] in self?.finish(picked: nil) },
             onDismissSuggestion: {
                 if let host { UsageStats.shared.dismissSuggestion(forHost: host) }
             }
         )
         self.model = model
+
+        if model.layout == .dial {
+            showDial(model)
+            return
+        }
 
         // Size the SwiftUI content.
         let hosting = NSHostingView(rootView: PickerView(model: model))
@@ -72,13 +78,51 @@ final class PickerController {
         hosting.autoresizingMask = [.width, .height]
         container.addSubview(hosting)
 
+        let panel = Self.makePanel(content: container, size: size)
+        position(panel, size: size)
+        self.panel = panel
+
+        installKeyMonitor()
+        // Deliberately NO didResignKey observer: the picker must persist when focus leaves
+        // it (Space switch, app switch). It dismisses only via ✕, Esc, or choosing a browser.
+
+        animateIn(panel)
+    }
+
+    /// The dial has its own shape and shadow, so it sits in a clear window with no card behind
+    /// it, and it opens and closes itself instead of the window scaling in.
+    private func showDial(_ model: PickerViewModel) {
+        let (panel, engine) = Self.makeDialPanel(model)
+        position(panel, size: panel.frame.size,
+                 // The orb lands on the pointer; near a screen edge only the shadow may run off.
+                 anchor: NSPoint(x: DialMetrics.centre.x, y: panel.frame.height - DialMetrics.centre.y),
+                 bleed: NSEdgeInsets(top: DialMetrics.bleed, left: DialMetrics.bleed,
+                                     bottom: DialMetrics.bottomBleed, right: DialMetrics.bleed))
+        self.panel = panel
+        dial = engine
+        installKeyMonitor()
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    static func makeDialPanel(_ model: PickerViewModel) -> (panel: PickerPanel, engine: DialEngine) {
+        let engine = DialEngine(model: model)
+        let size = DialMetrics.contentSize(withHabit: model.suggestion != nil)
+        let hosting = NSHostingView(rootView: DialView(model: model, engine: engine))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        let panel = makePanel(content: hosting, size: size)
+        panel.hasShadow = false
+        return (panel, engine)
+    }
+
+    private static func makePanel(content: NSView, size: NSSize) -> PickerPanel {
         let panel = PickerPanel(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
-        panel.contentView = container
+        panel.contentView = content
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -91,14 +135,7 @@ final class PickerController {
         // (Do NOT add .moveToActiveSpace — it's mutually exclusive with .canJoinAllSpaces and
         // throws NSInternalInconsistencyException.)
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
-        position(panel, size: size)
-        self.panel = panel
-
-        installKeyMonitor()
-        // Deliberately NO didResignKey observer: the picker must persist when focus leaves
-        // it (Space switch, app switch). It dismisses only via ✕, Esc, or choosing a browser.
-
-        animateIn(panel)
+        return panel
     }
 
     /// Springy entrance: a subtle scale-pop + rise + fade.
@@ -138,7 +175,17 @@ final class PickerController {
             RulesStore.shared.addRule(pattern: host, browserID: browser.id)
         }
         LauncherService.open(url, in: browser, private: isPrivate)
+        finish(picked: browser)
+    }
+
+    /// Close after a choice or a cancel. The dial folds away first; the other layouts just go.
+    private func finish(picked: Browser?) {
+        guard let dial, let panel else { close(); return }
+        dial.beginClosing(picked: picked)
+        panel.ignoresMouseEvents = true
+        self.panel = nil // let go of it now, so a new link can open its own picker meanwhile
         close()
+        DispatchQueue.main.asyncAfter(deadline: .now() + DialEngine.closeDuration + 0.04) { panel.orderOut(nil) }
     }
 
     private static func normalizedHost(_ url: URL) -> String? {
@@ -150,17 +197,21 @@ final class PickerController {
         panel?.orderOut(nil)
         panel = nil
         model = nil
+        dial = nil
     }
 
     // MARK: - Positioning
 
-    private func position(_ panel: NSPanel, size: NSSize) {
+    /// Puts `anchor` (the middle, unless given) at the pointer, kept on screen. `bleed` is how much
+    /// of each side is only shadow and may run off the edge.
+    private func position(_ panel: NSPanel, size: NSSize, anchor: NSPoint? = nil, bleed: NSEdgeInsets = NSEdgeInsets()) {
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
-        var origin = NSPoint(x: mouse.x - size.width / 2, y: mouse.y - size.height / 2)
+        let anchor = anchor ?? NSPoint(x: size.width / 2, y: size.height / 2)
+        var origin = NSPoint(x: mouse.x - anchor.x, y: mouse.y - anchor.y)
         if let visible = screen?.visibleFrame {
-            origin.x = min(max(origin.x, visible.minX + 8), visible.maxX - size.width - 8)
-            origin.y = min(max(origin.y, visible.minY + 8), visible.maxY - size.height - 8)
+            origin.x = min(max(origin.x, visible.minX + 8 - bleed.left), visible.maxX - size.width - 8 + bleed.right)
+            origin.y = min(max(origin.y, visible.minY + 8 - bleed.bottom), visible.maxY - size.height - 8 + bleed.top)
         }
         panel.setFrameOrigin(origin)
     }
